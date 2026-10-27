@@ -1,8 +1,8 @@
-# FIMOre
+# TFomo
 
-FIMOre is an early, browser-based prototype for scanning DNA sequences against a collection of transcription factor binding motifs. Sequence input stays in the browser; scanning runs in a Web Worker so the page remains responsive.
+TFomo is an early, browser-based prototype for scanning DNA sequences against a collection of transcription factor binding motifs. Sequence input stays in the browser; scanning runs in a Web Worker so the page remains responsive.
 
-**FIMO REimagined** — scan, explore, and design sequences against whole TF motif collections.
+**TFomo** — scan, explore, and design sequences against whole TF motif collections.
 
 ## Run locally
 
