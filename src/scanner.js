@@ -1,0 +1,189 @@
+import { bitsForScore, buildScoring, FIMO_DEFAULT_BACKGROUND, minimumSignificantScore, pvalueForScore } from "./fimo-scoring.js";
+
+const BASES = "ACGT";
+const BASE_INDEX = new Map([...BASES].map((base, index) => [base, index]));
+const COMPLEMENT = new Map([["A", "T"], ["C", "G"], ["G", "C"], ["T", "A"]]);
+
+export function parseMeme(text) {
+  const lines = text.split(/\r?\n/);
+  const motifs = [];
+  let background = null;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (line === "Background letter frequencies") {
+      const values = lines[i + 1]?.trim().match(/([ACGT])\s+([0-9.eE+-]+)/g) ?? [];
+      if (values.length === 4) {
+        background = [0, 0, 0, 0];
+        for (const entry of values) {
+          const [, base, value] = entry.match(/([ACGT])\s+([0-9.eE+-]+)/);
+          background[BASE_INDEX.get(base)] = Number(value);
+        }
+      }
+    }
+
+    const motifMatch = line.match(/^MOTIF\s+(\S+)(?:\s+(.+))?$/);
+    if (!motifMatch) continue;
+
+    const motifId = motifMatch[1];
+    const name = motifMatch[2] ?? motifId;
+    let matrixLine = i + 1;
+    while (matrixLine < lines.length && !lines[matrixLine].includes("letter-probability matrix:")) matrixLine += 1;
+    if (matrixLine === lines.length) throw new Error(`Motif ${motifId} has no probability matrix.`);
+
+    const width = Number(lines[matrixLine].match(/\bw=\s*(\d+)/)?.[1]);
+    if (!Number.isInteger(width) || width < 1) throw new Error(`Motif ${motifId} has an invalid matrix width.`);
+
+    const matrix = [];
+    for (let row = 0; row < width; row += 1) {
+      const values = lines[matrixLine + 1 + row]?.trim().split(/\s+/).map(Number);
+      if (!values || values.length !== 4 || values.some((value) => !Number.isFinite(value) || value < 0)) {
+        throw new Error(`Motif ${motifId} has an invalid probability row ${row + 1}.`);
+      }
+      const sum = values.reduce((total, value) => total + value, 0);
+      if (sum < 0.98 || sum > 1.02) throw new Error(`Motif ${motifId} probability row ${row + 1} does not sum to 1.`);
+      matrix.push(values);
+    }
+    const nsites = Number(lines[matrixLine].match(/\bnsites=\s*([0-9.eE+-]+)/)?.[1]);
+    motifs.push({ id: motifId, name, matrix, nsites: Number.isFinite(nsites) ? nsites : 0 });
+    i = matrixLine + width;
+  }
+
+  if (motifs.length === 0) throw new Error("No MEME-format motifs were found in the collection.");
+  const frequencies = background ?? [0.25, 0.25, 0.25, 0.25];
+  if (frequencies.some((value) => !Number.isFinite(value) || value <= 0) ||
+      Math.abs(frequencies.reduce((total, value) => total + value, 0) - 1) > 0.02) {
+    throw new Error("The motif collection has invalid background frequencies.");
+  }
+  return { motifs, background: frequencies };
+}
+
+export function parseSequences(input) {
+  const text = input.trim();
+  if (!text) throw new Error("Enter at least one DNA sequence in FASTA or raw format.");
+
+  const records = [];
+  if (text.startsWith(">")) {
+    let current = null;
+    for (const line of text.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      if (trimmed.startsWith(">")) {
+        if (current) records.push(current);
+        const description = trimmed.slice(1).trim();
+        if (!description) throw new Error("Each FASTA header needs a sequence name.");
+        current = { name: description.split(/\s+/)[0], sequence: "" };
+      } else {
+        if (!current) throw new Error("Sequence data appears before the first FASTA header.");
+        current.sequence += trimmed.replace(/\s+/g, "").toUpperCase();
+      }
+    }
+    if (current) records.push(current);
+  } else {
+    records.push({ name: "Sequence 1", sequence: text.replace(/\s+/g, "").toUpperCase() });
+  }
+
+  if (records.some(({ sequence }) => !sequence)) throw new Error("Every FASTA record must contain a sequence.");
+  for (const { name, sequence } of records) {
+    const invalid = [...sequence].find((base) => !BASE_INDEX.has(base));
+    if (invalid) throw new Error(`Sequence "${name}" contains "${invalid}". Only A, C, G, and T are supported.`);
+  }
+  if (records.length > 100 || records.reduce((total, record) => total + record.sequence.length, 0) > 20_000) {
+    throw new Error("For this preview, scan at most 100 sequences and 20,000 bases at a time.");
+  }
+  return records;
+}
+
+export const DEFAULT_P_VALUE_THRESHOLD = 1e-4;
+
+function reverseComplement(sequence) {
+  let result = "";
+  for (let i = sequence.length - 1; i >= 0; i -= 1) result += COMPLEMENT.get(sequence[i]);
+  return result;
+}
+
+function scanStrand(encoded, sequence, matrix, strand, minScore, motif, scoring, sequenceIndex, emit) {
+  const { width } = scoring;
+  for (let start = 0; start <= encoded.length - width; start += 1) {
+    let sum = 0;
+    for (let offset = 0; offset < width; offset += 1) {
+      sum += matrix[offset * 4 + encoded[start + offset]];
+    }
+    if (sum < minScore) continue;
+    const pValue = pvalueForScore(scoring, sum);
+    if (!(pValue <= emit.threshold)) continue;
+    const site = sequence.slice(start, start + width);
+    emit.add(sequenceIndex, {
+      sequenceIndex,
+      motifId: motif.id,
+      motifName: motif.name,
+      start: start + 1,
+      end: start + width,
+      strand,
+      score: bitsForScore(scoring, sum),
+      pValue,
+      matchedSequence: strand === "+" ? site : reverseComplement(site),
+    });
+  }
+}
+
+export function scanSequences(records, collection, pThreshold = DEFAULT_P_VALUE_THRESHOLD, maxHits = 100_000) {
+  if (!(pThreshold > 0 && pThreshold <= 1)) throw new Error("The p-value threshold must be greater than 0 and at most 1.");
+  const sequences = records.map(({ name, sequence }, index) => ({
+    name,
+    sequence,
+    index,
+    hits: [],
+    totalSignificance: 0,
+    bestSignificance: 0,
+  }));
+  const encoded = sequences.map(({ sequence }) => Uint8Array.from(sequence, (base) => BASE_INDEX.get(base)));
+
+  let hitCount = 0;
+  const emit = {
+    threshold: pThreshold,
+    add(sequenceIndex, hit) {
+      if (hitCount >= maxHits) {
+        throw new Error(`This scan exceeded ${maxHits.toLocaleString()} matching sites. Use a stricter p-value threshold or shorter sequences.`);
+      }
+      sequences[sequenceIndex].hits.push(hit);
+      hitCount += 1;
+    },
+  };
+
+  for (const motif of collection.motifs) {
+    const scoring = buildScoring(motif, FIMO_DEFAULT_BACKGROUND);
+    const minScore = minimumSignificantScore(scoring, pThreshold);
+    if (minScore === null) continue;
+    for (let index = 0; index < sequences.length; index += 1) {
+      const { sequence } = sequences[index];
+      scanStrand(encoded[index], sequence, scoring.forward, "+", minScore, motif, scoring, index, emit);
+      scanStrand(encoded[index], sequence, scoring.reverse, "-", minScore, motif, scoring, index, emit);
+    }
+  }
+
+  for (const record of sequences) {
+    record.hits.sort((a, b) => a.start - b.start || a.pValue - b.pValue || a.motifId.localeCompare(b.motifId));
+    for (const hit of record.hits) {
+      const significance = -Math.log10(hit.pValue);
+      record.totalSignificance += significance;
+      if (significance > record.bestSignificance) record.bestSignificance = significance;
+    }
+  }
+  return sequences;
+}
+
+export const RANKING_CRITERIA = {
+  fewest: (a, b) => a.hits.length - b.hits.length,
+  most: (a, b) => b.hits.length - a.hits.length,
+  "lowest-total": (a, b) => a.totalSignificance - b.totalSignificance,
+  "highest-total": (a, b) => b.totalSignificance - a.totalSignificance,
+  "weakest-best": (a, b) => a.bestSignificance - b.bestSignificance,
+  "strongest-best": (a, b) => b.bestSignificance - a.bestSignificance,
+};
+
+export function rankSequences(sequences, criterion) {
+  const compare = RANKING_CRITERIA[criterion];
+  if (!compare) throw new Error(`Unknown sequence ranking: ${criterion}`);
+  return [...sequences].sort((a, b) => compare(a, b) || a.name.localeCompare(b.name) || a.index - b.index);
+}

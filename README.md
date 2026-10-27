@@ -1,0 +1,35 @@
+# FIMOre
+
+FIMOre is an early, browser-based prototype for scanning DNA sequences against a collection of transcription factor binding motifs. Sequence input stays in the browser; scanning runs in a Web Worker so the page remains responsive.
+
+**FIMO REimagined** — scan, explore, and design sequences against whole TF motif collections.
+
+## Run locally
+
+From this directory, start any static web server. For example:
+
+```sh
+python -m http.server 8000
+```
+
+Open <http://localhost:8000>. Opening `index.html` directly as a `file://` URL is not supported because the app loads the motif collection with `fetch`.
+
+## Current prototype
+
+- Reads the supplied MEME-format JASPAR motif collection.
+- Accepts pasted or uploaded FASTA and raw DNA sequences (up to 100 records and 20,000 total bases per scan).
+- Scans both strands with FIMO 5.1 scoring: NRDB background (complement-averaged), motif pseudocount 0.1, integer-scaled log-odds and an exact dynamic-programming p-value table per motif ([src/fimo-scoring.js](src/fimo-scoring.js)).
+- Filters sites by p-value (1e-3 to 1e-6, default 1e-4); ranks sequences by hit count, summed −log10 p, or strongest single hit.
+- Generates random sequences at a requested length and GC percentage.
+- Shows the top 10 ranked sequences and up to 10 best-scoring hits per selected sequence; exports all hits to CSV.
+- Limits a scan to 100,000 reported sites; use a stricter p-value or shorter input if that limit is reached.
+
+Scores and p-values are validated against FIMO 5.1.0 (`npm test` compares all 1,737 hits at p ≤ 1e-3 on fixture sequences; regenerate with `node scripts/make-fimo-fixtures.mjs`, which needs `fimo` on the PATH). p-values are not corrected for multiple testing and no q-values are computed. Cite Grant, Bailey & Noble, *Bioinformatics* 2011, when using FIMO-derived statistics.
+
+The bundled motif file is `motifDB/JASPAR2026_CORE_vertebrates_non-redundant_pfms_meme.txt`. Confirm its release provenance, attribution, and redistribution terms before publishing the collection or deploying the app publicly.
+
+## Tests
+
+```sh
+npm test
+```
