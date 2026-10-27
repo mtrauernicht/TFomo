@@ -13,10 +13,21 @@ const allHitsTable = document.querySelector("#hits-table");
 const tableNote = document.querySelector("#table-note");
 const allHitsCount = document.querySelector("#all-hits-count");
 const summaryStrip = document.querySelector("#summary-strip");
+const thresholdValue = document.querySelector("#threshold-value");
 const rankSelect = document.querySelector("#rank-by");
 const worker = new Worker(new URL("./scan-worker.js", import.meta.url), { type: "module" });
 let latestResults = null;
 let selectedIndex = null;
+
+function formatThreshold() {
+  return `1e-${Number(pThreshold.value)}`;
+}
+
+function updateThreshold() {
+  const value = formatThreshold();
+  thresholdValue.value = value;
+  pThreshold.setAttribute("aria-valuetext", value);
+}
 
 function setError(message = "") {
   errorMessage.textContent = message;
@@ -71,7 +82,7 @@ function renderResults(result) {
     <div><strong>${totalSequences}</strong><span>sequences scanned</span></div>
     <div><strong>${result.motifCount.toLocaleString()}</strong><span>motifs searched</span></div>
     <div><strong>${result.hitCount.toLocaleString()}</strong><span>sites above threshold</span></div>
-    <div><strong>${pThreshold.value}</strong><span>p-value threshold</span></div>`;
+    <div><strong>${formatThreshold()}</strong><span>p-value threshold</span></div>`;
 
   sequenceList.innerHTML = topRecords.map((record, position) => `
     <button class="sequence-item ${record.index === selectedIndex ? "selected" : ""}" type="button" data-sequence-index="${record.index}">
@@ -162,6 +173,9 @@ document.querySelector("#generate-sequences").addEventListener("click", () => {
   setError();
 });
 
+pThreshold.addEventListener("input", updateThreshold);
+updateThreshold();
+
 scanButton.addEventListener("click", () => {
   setError();
   scanButton.disabled = true;
@@ -169,7 +183,7 @@ scanButton.addEventListener("click", () => {
   scanButton.innerHTML = '<span class="spinner" aria-hidden="true"></span> Scanning…';
   worker.postMessage({
     input: input.value,
-    pValueThreshold: Number(pThreshold.value),
+    pValueThreshold: 10 ** -Number(pThreshold.value),
     ranking: rankSelect.value,
     motifUrl,
   });

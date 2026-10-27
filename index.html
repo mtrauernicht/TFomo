@@ -3,81 +3,87 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f5f6f2">
-    <meta name="description" content="Scan, explore, and design sequences against whole transcription factor motif collections.">
-    <title>TFomo — explore DNA motifs</title>
+    <meta name="theme-color" content="#241b35">
+    <meta name="description" content="Scan DNA for transcription factor binding sites, or compare random sequences by TFBS hits.">
+    <title>TFomo — scan DNA</title>
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./src/app.js"></script>
   </head>
   <body>
     <header class="site-header">
-      <a class="brand" href="./" aria-label="TFomo home"><span class="brand-mark">T</span> TFomo</a>
-      <span class="header-note">FIMO-compatible motif scanning</span>
+      <a class="brand" href="./" aria-label="TFomo home">
+        <span class="brand-mark" aria-hidden="true">TF<span>✳</span></span>
+        <span class="brand-name">TFomo</span>
+      </a>
+      <p class="brand-promise">Fear of missing TFs? Not here.</p>
+      <span class="motif-badge"><span class="status-dot"></span><span id="motif-status">Loading motif collection…</span></span>
     </header>
 
     <main>
       <section class="hero">
-        <p class="eyebrow">SEQUENCE EXPLORER · EARLY PREVIEW</p>
-        <h1>Find the motifs<br><span>hiding in your sequence.</span></h1>
-        <p class="hero-tagline">TFomo: scan, explore, and design sequences against whole TF motif collections.</p>
-        <p class="hero-copy">Scan DNA against a collection of transcription factor motifs. Compare sequences, inspect candidate sites, and keep your input on your device.</p>
-        <div class="privacy-note"><span aria-hidden="true">●</span> Sequences are processed in your browser and are not uploaded.</div>
+        <p class="eyebrow">YOUR SEQUENCE, DECODED</p>
+        <h1>Don't miss any<br><span>transcription factors</span><br>in your sequence.</h1>
+        <p>Scan a sequence of interest, or generate random DNA and rank sequences by fewest or most TF binding site hits.</p>
       </section>
 
       <section class="workspace" aria-labelledby="input-heading">
-        <div class="section-heading">
+        <div class="tool-heading">
           <div>
-            <p class="eyebrow">01 / YOUR INPUT</p>
-            <h2 id="input-heading">What should we scan?</h2>
+            <p class="eyebrow">01 / SEQUENCE</p>
+            <h2 id="input-heading">Drop in your DNA</h2>
           </div>
-          <span class="motif-badge"><span class="status-dot"></span><span id="motif-status">Loading motif collection…</span></span>
+          <span class="privacy-note"><span aria-hidden="true">●</span> Private by design</span>
         </div>
 
-        <div class="input-layout">
-          <div class="sequence-panel">
-            <div class="panel-heading">
-              <label for="sequence-input">DNA sequences</label>
-              <span>FASTA or a raw sequence</span>
-            </div>
-            <textarea id="sequence-input" spellcheck="false" aria-describedby="sequence-help">>example_1
+        <div class="sequence-panel">
+          <div class="panel-heading">
+            <label for="sequence-input">DNA sequences</label>
+            <span>FASTA or raw sequence</span>
+          </div>
+          <textarea id="sequence-input" spellcheck="false" aria-describedby="sequence-help">>example_1
 ACGTGACTAGCTAGCTACGATCGATCGTACGTAGCTAGCATCGATCG
 >example_2
 TTGACCATGATTACGCCAAGCTTGGTACCGAGCTCG</textarea>
-            <div class="input-footer">
-              <span id="sequence-help">Paste multiple FASTA records or one sequence.</span>
-              <div class="input-actions">
-                <input id="sequence-file" type="file" accept=".fa,.fasta,.fna,.txt,text/plain" hidden>
-                <button class="text-button" id="upload-input" type="button">Upload FASTA</button>
-                <button class="text-button" id="clear-input" type="button">Clear</button>
-              </div>
+          <div class="input-footer">
+            <span id="sequence-help">Paste or upload up to 100 FASTA records.</span>
+            <div class="input-actions">
+              <input id="sequence-file" type="file" accept=".fa,.fasta,.fna,.txt,text/plain" hidden>
+              <button class="text-button" id="upload-input" type="button">Upload FASTA</button>
+              <button class="text-button" id="clear-input" type="button">Clear</button>
             </div>
           </div>
-
-          <aside class="generator-panel">
-            <div class="panel-heading">
-              <label>Or generate a set</label>
-              <span>Random DNA</span>
-            </div>
-            <p class="panel-copy">Create sequences with a target GC content to compare against your input.</p>
-            <div class="generator-fields">
-              <label>Count<input id="random-count" type="number" min="1" max="100" value="10"></label>
-              <label>Length<input id="random-length" type="number" min="1" max="10000" value="100"></label>
-              <label>GC %<input id="random-gc" type="number" min="0" max="100" value="50"></label>
-            </div>
-            <button class="secondary-button" id="generate-sequences" type="button">Generate sequences</button>
-          </aside>
         </div>
 
+        <section class="generator-options" aria-labelledby="generator-heading">
+          <div class="generator-heading">
+            <span class="generator-icon" aria-hidden="true">✳</span>
+            <div>
+              <h3 id="generator-heading">Need a test sequence?</h3>
+              <p>Make random DNA with your preferred GC content.</p>
+            </div>
+          </div>
+          <div class="generator-fields">
+            <label>Count<input id="random-count" type="number" min="1" max="100" value="10"></label>
+            <label>Length<input id="random-length" type="number" min="1" max="10000" value="100"></label>
+            <label>GC %<input id="random-gc" type="number" min="0" max="100" value="50"></label>
+            <button class="secondary-button" id="generate-sequences" type="button">Generate sequences</button>
+          </div>
+        </section>
+
         <div class="scan-controls">
-          <label class="rank-control" for="p-threshold">
-            <span>Match p-value threshold</span>
-            <select id="p-threshold">
-              <option value="1e-3">1e-3 (permissive)</option>
-              <option value="1e-4" selected>1e-4 (FIMO default)</option>
-              <option value="1e-5">1e-5</option>
-              <option value="1e-6">1e-6 (strict)</option>
-            </select>
-          </label>
+          <div class="threshold-control">
+            <div class="threshold-heading">
+              <label for="p-threshold">P-value cutoff</label>
+              <output id="threshold-value" for="p-threshold">1e-4</output>
+            </div>
+            <input id="p-threshold" type="range" min="3" max="6" step="1" value="4" aria-valuetext="1e-4">
+            <div class="threshold-scale" aria-hidden="true">
+              <div><span>1e-3</span><small>More hits</small></div>
+              <div><span>1e-4</span></div>
+              <div><span>1e-5</span></div>
+              <div><span>1e-6</span><small>Fewer hits</small></div>
+            </div>
+          </div>
           <label class="rank-control" for="rank-by">
             <span>Rank sequences by</span>
             <select id="rank-by">
@@ -89,32 +95,30 @@ TTGACCATGATTACGCCAAGCTTGGTACCGAGCTCG</textarea>
               <option value="strongest-best">Strongest single hit</option>
             </select>
           </label>
-          <button class="primary-button" id="scan-button" type="button" disabled>
-            <span aria-hidden="true">↗</span> Scan sequences
-          </button>
         </div>
-        <p class="scoring-note">Scores and p-values follow FIMO 5.1 (default NRDB background, motif pseudocount 0.1; both strands scanned). They are not multiple-testing corrected.</p>
+        <button class="primary-button" id="scan-button" type="button" disabled>
+          <span aria-hidden="true">↗</span> Scan sequences
+        </button>
         <p class="error-message" id="input-error" role="alert" hidden></p>
       </section>
 
       <section class="results-section" id="results-section" aria-labelledby="results-heading" hidden>
         <div class="section-heading results-heading">
           <div>
-            <p class="eyebrow">02 / RESULTS</p>
-            <h2 id="results-heading">Your scan</h2>
+            <h2 id="results-heading">Results</h2>
           </div>
           <button class="secondary-button download-button" id="download-csv" type="button">Download all hits · CSV</button>
         </div>
         <div class="summary-strip" id="summary-strip"></div>
         <div class="results-layout">
           <div class="sequence-list-panel">
-            <div class="list-heading"><h3>Sequence ranking</h3><span>Top 10</span></div>
+            <div class="list-heading"><h3>Top sequences</h3><span>Top 10</span></div>
             <div class="sequence-list" id="sequence-list"></div>
           </div>
           <div class="detail-panel" id="sequence-detail" aria-live="polite"></div>
         </div>
         <div class="all-hits-panel">
-          <div class="list-heading"><h3>All matching sites</h3><span id="all-hits-count"></span></div>
+          <div class="list-heading"><h3>Matching sites</h3><span id="all-hits-count"></span></div>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Sequence</th><th>Motif</th><th>TF</th><th>Start</th><th>End</th><th>Strand</th><th>Score</th><th>p-value</th></tr></thead>
@@ -125,12 +129,10 @@ TTGACCATGATTACGCCAAGCTTGGTACCGAGCTCG</textarea>
         </div>
       </section>
 
-      <section class="method-note">
-        <span class="method-icon" aria-hidden="true">i</span>
-        <p><strong>Early preview.</strong> TFomo reimplements FIMO’s scoring and p-value calculation in JavaScript and is validated against FIMO 5.1.0 output (Grant, Bailey &amp; Noble, <em>Bioinformatics</em> 2011); sequences never leave your browser. Motif redundancy, chromatin accessibility, and experimental context affect biological interpretation. The bundled JASPAR collection’s release and redistribution terms should be verified before public deployment.</p>
-      </section>
+      <details class="scoring-details">
+        <summary>About these results</summary>
+        <p>Scoring follows FIMO 5.1 (default NRDB background, 0.1 motif pseudocount; both strands scanned). P-values are not adjusted for multiple testing. Matches are candidates, and biological context matters.</p>
+      </details>
     </main>
-
-    <footer><span>TFomo · local-first sequence exploration</span><span>Built for curious sequences</span></footer>
   </body>
 </html>

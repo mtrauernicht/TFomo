@@ -1,8 +1,13 @@
 # TFomo
 
-TFomo is an early, browser-based prototype for scanning DNA sequences against a collection of transcription factor binding motifs. Sequence input stays in the browser; scanning runs in a Web Worker so the page remains responsive.
+TFomo helps you explore transcription factor binding sites (TFBS) in DNA. It scans sequences against a motif collection to find candidate transcription factors that may bind, then makes it easy to compare sequences by their predicted motif hits. It is designed for quick, private exploration: sequence input stays in your browser, and scanning runs in a Web Worker so the page remains responsive.
 
-**TFomo** — scan, explore, and design sequences against whole TF motif collections.
+## Two ways to use TFomo
+
+1. **Scan a sequence of interest.** Paste or upload one or more FASTA records (or a raw DNA sequence) to find candidate TF binding sites. Explore hits by sequence and export the results as CSV.
+2. **Compare random sequences.** Generate DNA sequences with a chosen length and GC content, scan them, and rank them to identify sequences with the fewest or most TFBS hits. This is useful for exploring how sequence composition relates to predicted motif matches.
+
+TFBS matches are computational predictions, not evidence that a factor binds in a cell. Biological context, chromatin accessibility, motif redundancy, and experimental validation all matter.
 
 ## Run locally
 
