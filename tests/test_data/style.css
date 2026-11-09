@@ -1,0 +1,53 @@
+/* Narrow, readable column */
+.main-container { max-width: 900px; }
+body { font-size: 16px; line-height: 1.65; }
+
+/* Quiet headings */
+h1.title { font-weight: 600; letter-spacing: -0.02em; margin-top: 2rem; }
+h1, h2, h3, h4 { font-weight: 600; letter-spacing: -0.01em; margin-top: 2.2rem; }
+h2 { border-bottom: 1px solid #eee; padding-bottom: .3rem; }
+.author, .date { color: #888; font-size: .9rem; margin: 0; }
+
+/* Code: flat, light, no borders */
+pre, pre.r, pre code {
+  background: #f7f7f7;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+}
+/* Output: slightly muted, left rule instead of a box */
+pre:not(.r) {
+  background: transparent;
+  color: #555;
+  border-left: 2px solid #e5e5e5;
+  border-radius: 0;
+  padding-left: 1rem;
+}
+
+/* Fold buttons: small and unobtrusive */
+.btn-default.btn-xs, .code-folding-btn .btn {
+  background: transparent;
+  border: 1px solid #ddd;
+  color: #777;
+  font-size: 11px;
+  border-radius: 4px;
+}
+
+/* TOC: no heavy boxes */
+#TOC .list-group-item {
+  border: none;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  font-size: 14px;
+  color: #777;
+}
+#TOC .list-group-item.active {
+  background: transparent;
+  color: #000;
+  border-left: 2px solid #000;
+  font-weight: 600;
+}
+
+/* Tables and figures */
+table { font-size: 14px; }
+img { display: block; margin: 1.5rem auto; max-width: 100%; }

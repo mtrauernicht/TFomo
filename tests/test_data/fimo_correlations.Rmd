@@ -1,0 +1,102 @@
+---
+title: "TFomo - FIMO Correlation Analysis"
+author: "Max Trauernicht"
+date: "`r format(Sys.time(), '%Y-%m-%d')`"
+output:
+  html_document:
+    theme:
+      version: 5
+      bg: "#ffffff"
+      fg: "#222222"
+      primary: "#222222"
+      base_font:
+        google: Inter
+      code_font:
+        google: JetBrains Mono
+    css: style.css
+    highlight: monochrome
+    code_folding: hide      # "Code" button top-right hides/shows everything
+    toc: yes
+    toc_float:
+      collapsed: no
+      smooth_scroll: yes
+    toc_depth: 3
+    df_print: paged
+    number_sections: no
+  pdf_document:
+    toc: yes
+editor_options:
+  chunk_output_type: console
+---
+```{r}
+knitr::opts_chunk$set(
+  message = FALSE, warning = FALSE,
+  fig.align = "center", fig.width = 7, fig.height = 4.5, dpi = 150
+)
+library(ggplot2)
+theme_set(theme_minimal(base_size = 13))
+```
+
+
+## Load libraries
+
+```{r}
+library(dplyr)
+library(tidyr)
+library(pheatmap)
+library(ggpubr)
+library(tidyverse)
+```
+
+## Import data from TFomo run
+```{r}
+tfomo_results <- read_csv("/home/m.trauernicht/projects/TFomo/tests/test_data/tfomo-hits_mt20261109.csv")
+```
+
+
+## Run FIMO script (in terminal) 
+```{bash run fimo db2_2, eval = FALSE}
+# motfn=/home/m.trauernicht/projects/TFomo/motifDB/JASPAR2026_CORE_vertebrates_non-redundant_pfms_meme.txt
+# odir=/home/m.trauernicht/projects/TFomo/tests/test_data/fimo_test
+# query=/home/m.trauernicht/projects/TFomo/tests/test_data/random_seq.fasta
+
+# nice -n 19 fimo --no-qvalue --thresh 1e-3 --verbosity 1 --o $odir $motfn $query 
+```
+
+
+## Import FIMO results
+```{r}
+fimo_results <- read_tsv("/home/m.trauernicht/projects/TFomo/tests/test_data/fimo_test/fimo.tsv")
+```
+## Correlate TFomo results with FIMO results
+```{r}
+tfomo_fimo <- tfomo_results %>%
+  ## keep the max score per motif_id and sequence
+  group_by(sequence, motif_id) %>%
+  slice_max(score, n = 1) %>%
+  mutate(sequence_motif = paste(sequence, motif_id, sep = "_")) %>%
+  inner_join(fimo_results %>% 
+               group_by(sequence_name, motif_id) %>%
+               slice_max(score, n = 1) %>%
+               mutate(sequence_motif = paste(sequence_name, motif_id, sep = "_")) %>%
+               dplyr::select(sequence_motif, "p_value_fimo" = `p-value`, "score_fimo" = score), by = c("sequence_motif")) %>%
+  distinct(sequence_motif, score, p_value, p_value_fimo, score_fimo)
+
+ggplot(tfomo_fimo, aes(x = score, y = score_fimo)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE, color = "blue") +
+  labs(title = "Correlation between TFomo and FIMO scores",
+       x = "TFomo Score",
+       y = "FIMO Score") +
+  theme_pubr()
+
+
+ggplot(tfomo_fimo, aes(x = -log10(p_value), y = -log10(p_value_fimo))) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE, color = "blue") +
+  labs(title = "Correlation between TFomo and FIMO scores",
+       x = "TFomo p-value (-log10)",
+       y = "FIMO p-value (-log10)") +
+  theme_pubr()
+```
+
