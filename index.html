@@ -3,136 +3,96 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#241b35">
-    <meta name="description" content="Scan DNA for transcription factor binding sites, or compare random sequences by TFBS hits.">
-    <title>TFomo — scan DNA</title>
+    <meta name="description" content="Scan DNA for transcription factor binding sites.">
+    <title>TFomo</title>
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./src/app.js"></script>
+    <script type="module" src="./src/seeded-generator.js"></script>
   </head>
   <body>
-    <header class="site-header">
-      <a class="brand" href="./" aria-label="TFomo home">
-        <span class="brand-mark" aria-hidden="true">TF<span>✳</span></span>
-        <span class="brand-name">TFomo</span>
-      </a>
-      <p class="brand-promise">Fear of missing TFs? Not here.</p>
-      <span class="motif-badge"><span class="status-dot"></span><span id="motif-status">Loading motif collection…</span></span>
-    </header>
-
-    <main>
-      <section class="hero">
-        <p class="eyebrow">YOUR SEQUENCE, DECODED</p>
-        <h1>Don't miss any<br><span>transcription factors</span><br>in your sequence.</h1>
-        <p>Scan a sequence of interest, or generate random DNA and rank sequences by fewest or most TF binding site hits.</p>
-      </section>
-
-      <section class="workspace" aria-labelledby="input-heading">
-        <div class="tool-heading">
-          <div>
-            <p class="eyebrow">01 / SEQUENCE</p>
-            <h2 id="input-heading">Drop in your DNA</h2>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="brand-header">
+          <div class="brand">
+            <div>
+              <div class="brand-name">TFomo (v1.0.0)</div>
+              <!-- <div class="motif-badge"><span class="status-dot"></span><span id="motif-status">Loading motifs…</span></div> -->
+            </div>
           </div>
-          <span class="privacy-note"><span aria-hidden="true">●</span> Private by design</span>
+          <a class="about-button" href="./about.html" title="About">ℹ</a>
         </div>
 
-        <div class="sequence-panel">
-          <div class="panel-heading">
-            <label for="sequence-input">DNA sequences</label>
-            <span>FASTA or raw sequence</span>
-          </div>
-          <textarea id="sequence-input" spellcheck="false" aria-describedby="sequence-help">>example_1
+        <h2 class="group-title">Sequences</h2>
+        <textarea id="sequence-input" spellcheck="false" aria-label="DNA sequences (FASTA or raw)">>example_1
 ACGTGACTAGCTAGCTACGATCGATCGTACGTAGCTAGCATCGATCG
 >example_2
 TTGACCATGATTACGCCAAGCTTGGTACCGAGCTCG</textarea>
-          <div class="input-footer">
-            <span id="sequence-help">Paste or upload up to 100 FASTA records.</span>
-            <div class="input-actions">
-              <input id="sequence-file" type="file" accept=".fa,.fasta,.fna,.txt,text/plain" hidden>
-              <button class="text-button" id="upload-input" type="button">Upload FASTA</button>
-              <button class="text-button" id="clear-input" type="button">Clear</button>
-            </div>
-          </div>
+        <div class="input-actions">
+          <input id="sequence-file" type="file" accept=".fa,.fasta,.fna,.txt,text/plain" hidden>
+          <button class="text-button" id="upload-input" type="button">Upload FASTA</button>
+          <button class="text-button" id="export-sequences" type="button">Export FASTA</button>
+          <button class="text-button" id="clear-input" type="button">Clear</button>
         </div>
 
-        <section class="generator-options" aria-labelledby="generator-heading">
-          <div class="generator-heading">
-            <span class="generator-icon" aria-hidden="true">✳</span>
-            <div>
-              <h3 id="generator-heading">Need a test sequence?</h3>
-              <p>Make random DNA with your preferred GC content.</p>
-            </div>
+        <h2 class="group-title">Generator</h2>
+        <div class="field-grid">
+          <label>Count<input id="random-count" type="number" min="1" value="10"></label>
+          <label>Length<input id="random-length" type="number" min="1" value="100"></label>
+          <label>GC %<input id="random-gc" type="number" min="0" max="100" value="50"></label>
+          <label>Seed<input id="random-seed" type="number" step="1" value="1818"></label>
+        </div>
+        <button class="secondary-button" id="generate-sequences" type="button">Generate</button>
+
+        <h2 class="group-title">Scan</h2>
+        <div class="threshold-heading">
+          <label for="p-threshold">P-value cutoff</label>
+          <output id="threshold-value" for="p-threshold">1e-4</output>
+        </div>
+        <input id="p-threshold" type="range" min="3" max="6" step="1" value="4" aria-valuetext="1e-4">
+        <label class="stacked" for="rank-by">Rank by
+          <select id="rank-by">
+            <option value="fewest">Fewest motif hits</option>
+            <option value="most">Most motif hits</option>
+            <option value="lowest-total">Lowest total significance (Σ −log10 p)</option>
+            <option value="highest-total">Highest total significance (Σ −log10 p)</option>
+            <option value="weakest-best">Weakest strongest hit</option>
+            <option value="strongest-best">Strongest single hit</option>
+          </select>
+        </label>
+        <button class="primary-button" id="scan-button" type="button" disabled>Scan sequences</button>
+        <p class="error-message" id="input-error" role="alert" hidden></p>
+      </aside>
+
+      <main class="content">
+        <section class="results-section" id="results-section" aria-labelledby="results-heading" hidden>
+          <div class="section-heading">
+            <h2 id="results-heading">Results</h2>
+            <button class="secondary-button download-button" id="download-csv" type="button">Download hits (CSV)</button>
           </div>
-          <div class="generator-fields">
-            <label>Count<input id="random-count" type="number" min="1" max="100" value="10"></label>
-            <label>Length<input id="random-length" type="number" min="1" max="10000" value="100"></label>
-            <label>GC %<input id="random-gc" type="number" min="0" max="100" value="50"></label>
-            <button class="secondary-button" id="generate-sequences" type="button">Generate sequences</button>
+          <div class="summary-strip" id="summary-strip"></div>
+          <div class="results-layout">
+            <div class="sequence-list-panel">
+              <div class="list-heading"><h3>Top sequences</h3><span>Top 10</span></div>
+              <div class="sequence-list" id="sequence-list"></div>
+            </div>
+            <div class="detail-panel" id="sequence-detail" aria-live="polite"></div>
+          </div>
+          <div class="all-hits-panel">
+            <div class="list-heading"><h3>Matching sites</h3><span id="all-hits-count"></span></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Sequence</th><th>Motif</th><th>TF</th><th>Start</th><th>End</th><th>Strand</th><th>Score</th><th>p-value</th></tr></thead>
+                <tbody id="hits-table"></tbody>
+              </table>
+            </div>
+            <p class="table-note" id="table-note"></p>
           </div>
         </section>
 
-        <div class="scan-controls">
-          <div class="threshold-control">
-            <div class="threshold-heading">
-              <label for="p-threshold">P-value cutoff</label>
-              <output id="threshold-value" for="p-threshold">1e-4</output>
-            </div>
-            <input id="p-threshold" type="range" min="3" max="6" step="1" value="4" aria-valuetext="1e-4">
-            <div class="threshold-scale" aria-hidden="true">
-              <div><span>1e-3</span><small>More hits</small></div>
-              <div><span>1e-4</span></div>
-              <div><span>1e-5</span></div>
-              <div><span>1e-6</span><small>Fewer hits</small></div>
-            </div>
-          </div>
-          <label class="rank-control" for="rank-by">
-            <span>Rank sequences by</span>
-            <select id="rank-by">
-              <option value="fewest">Fewest motif hits</option>
-              <option value="most">Most motif hits</option>
-              <option value="lowest-total">Lowest total significance (Σ −log10 p)</option>
-              <option value="highest-total">Highest total significance (Σ −log10 p)</option>
-              <option value="weakest-best">Weakest strongest hit</option>
-              <option value="strongest-best">Strongest single hit</option>
-            </select>
-          </label>
+        <div class="empty-state">
+          <img src="img/logo2.svg" alt="TFomo logo" class="center-logo" height="20%">
         </div>
-        <button class="primary-button" id="scan-button" type="button" disabled>
-          <span aria-hidden="true">↗</span> Scan sequences
-        </button>
-        <p class="error-message" id="input-error" role="alert" hidden></p>
-      </section>
-
-      <section class="results-section" id="results-section" aria-labelledby="results-heading" hidden>
-        <div class="section-heading results-heading">
-          <div>
-            <h2 id="results-heading">Results</h2>
-          </div>
-          <button class="secondary-button download-button" id="download-csv" type="button">Download all hits · CSV</button>
-        </div>
-        <div class="summary-strip" id="summary-strip"></div>
-        <div class="results-layout">
-          <div class="sequence-list-panel">
-            <div class="list-heading"><h3>Top sequences</h3><span>Top 10</span></div>
-            <div class="sequence-list" id="sequence-list"></div>
-          </div>
-          <div class="detail-panel" id="sequence-detail" aria-live="polite"></div>
-        </div>
-        <div class="all-hits-panel">
-          <div class="list-heading"><h3>Matching sites</h3><span id="all-hits-count"></span></div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Sequence</th><th>Motif</th><th>TF</th><th>Start</th><th>End</th><th>Strand</th><th>Score</th><th>p-value</th></tr></thead>
-              <tbody id="hits-table"></tbody>
-            </table>
-          </div>
-          <p class="table-note" id="table-note"></p>
-        </div>
-      </section>
-
-      <details class="scoring-details">
-        <summary>About these results</summary>
-        <p>Scoring follows FIMO 5.1 (default NRDB background, 0.1 motif pseudocount; both strands scanned). P-values are not adjusted for multiple testing. Matches are candidates, and biological context matters.</p>
-      </details>
-    </main>
+      </main>
+    </div>
   </body>
 </html>
