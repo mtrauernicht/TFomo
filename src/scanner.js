@@ -102,7 +102,7 @@ function reverseComplement(sequence) {
   return result;
 }
 
-function scanStrand(encoded, sequence, matrix, strand, minScore, motif, scoring, sequenceIndex, emit) {
+function scanStrand(encoded, sequence, matrix, strand, minScore, motif, scoring, sequenceIndex, consensus, emit) {
   const { width } = scoring;
   for (let start = 0; start <= encoded.length - width; start += 1) {
     let sum = 0;
@@ -123,6 +123,7 @@ function scanStrand(encoded, sequence, matrix, strand, minScore, motif, scoring,
       score: bitsForScore(scoring, sum),
       pValue,
       matchedSequence: strand === "+" ? site : reverseComplement(site),
+      consensus,
     });
   }
 }
@@ -157,8 +158,13 @@ export function scanSequences(records, collection, pThreshold = DEFAULT_P_VALUE_
     if (minScore === null) continue;
     for (let index = 0; index < sequences.length; index += 1) {
       const { sequence } = sequences[index];
-      scanStrand(encoded[index], sequence, scoring.forward, "+", minScore, motif, scoring, index, emit);
-      scanStrand(encoded[index], sequence, scoring.reverse, "-", minScore, motif, scoring, index, emit);
+          if (minScore === null) continue;
+    const consensus = consensusFromMatrix(motif.matrix);
+    for (let index = 0; index < sequences.length; index += 1) {
+      const { sequence } = sequences[index];
+      scanStrand(encoded[index], sequence, scoring.forward, "+", minScore, motif, scoring, index, consensus, emit);
+      scanStrand(encoded[index], sequence, scoring.reverse, "-", minScore, motif, scoring, index, consensus, emit);
+    }
     }
   }
 
@@ -186,4 +192,14 @@ export function rankSequences(sequences, criterion) {
   const compare = RANKING_CRITERIA[criterion];
   if (!compare) throw new Error(`Unknown sequence ranking: ${criterion}`);
   return [...sequences].sort((a, b) => compare(a, b) || a.name.localeCompare(b.name) || a.index - b.index);
+}
+
+const IUPAC = { A: "A", C: "C", G: "G", T: "T", AC: "M", AG: "R", AT: "W", CG: "S", CT: "Y", GT: "K", ACG: "V", ACT: "H", AGT: "D", CGT: "B", ACGT: "N" };
+
+export function consensusFromMatrix(matrix) {
+  return matrix.map((column) => {
+    let bases = [...BASES].filter((_, index) => column[index] >= 0.3);
+    if (!bases.length) bases = [BASES[column.indexOf(Math.max(...column))]];
+    return IUPAC[bases.join("")];
+  }).join("");
 }

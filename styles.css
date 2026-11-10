@@ -234,3 +234,15 @@ tbody tr:hover { background: #f8f8f8; }
 .dna-hit.color-5 { background: var(--mint);        color: var(--text); }
 .dna-hit.color-6 { background: var(--grape); }
 .dna-hit.color-7 { background: var(--pink); }
+
+td.consensus { font-family: var(--mono); letter-spacing: 0.05em; }
+
+.track-row { transition: opacity .2s ease, filter .2s ease; }
+.track.has-focus .track-row:not(.active) {
+  opacity: .3;
+  filter: grayscale(1);
+}
+
+tr.hit-row { cursor: pointer; }
+tr.hit-row.active,
+tr.hit-row.active:hover { background: var(--blue-soft); }
