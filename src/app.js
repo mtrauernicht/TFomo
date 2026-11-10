@@ -54,22 +54,49 @@ function renderDetail(record) {
     return;
   }
   const bestHits = [...record.hits].sort((a, b) => a.pValue - b.pValue || b.score - a.score).slice(0, 10);
-  const bars = bestHits.map((hit, index) => `
-    <div class="track-row">
-      <span class="track-label">${escapeHtml(hit.motifName)}</span>
-      <div class="track-line"><span class="track-block color-${index % 5}" style="left:${Math.max(0, Math.min(95, ((hit.start - 1) / record.sequence.length) * 100))}%;width:${Math.max(2, Math.min(35, ((hit.end - hit.start + 1) / record.sequence.length) * 100))}%" title="${escapeHtml(hit.motifName)}: ${hit.start}–${hit.end}"></span></div>
-      <span class="track-position">${hit.start}–${hit.end}</span>
-    </div>`).join("");
-  const rows = bestHits.map((hit) => `
-    <tr><td>${escapeHtml(hit.motifId)}</td><td>${escapeHtml(hit.motifName)}</td><td>${hit.start}–${hit.end}</td><td>${hit.strand}</td><td>${formatScore(hit.score)}</td><td>${formatPValue(hit.pValue)}</td></tr>`).join("");
+  const bars = bestHits.map((hit, index) => {
+  const seq = record.sequence;
+  const before = seq.slice(0, hit.start - 1);
+  const match = seq.slice(hit.start - 1, hit.end);
+  const after = seq.slice(hit.end);
+  return `
+    <div class="track-row" data-hit-index="${index}">
+      <div class="track-head">
+        <span class="track-label">${escapeHtml(hit.motifName)}</span>
+        <span class="track-position">${hit.start}–${hit.end} (${hit.strand})</span>
+      </div>
+      <div class="dna-line" title="${escapeHtml(hit.motifName)}: ${hit.start}–${hit.end}">${escapeHtml(before)}<mark class="dna-hit color-${index % 8}">${escapeHtml(match)}</mark>${escapeHtml(after)}</div>
+    </div>`;
+}).join("");
+const rows = bestHits.map((hit, index) => `
+    <tr class="hit-row" data-hit-index="${index}"><td>${escapeHtml(hit.motifId)}</td><td>${escapeHtml(hit.motifName)}</td><td class="consensus">${escapeHtml(hit.consensus)}</td><td>${hit.start}–${hit.end}</td><td>${hit.strand}</td><td>${formatScore(hit.score)}</td><td>${formatPValue(hit.pValue)}</td></tr>`).join("");
   sequenceDetail.innerHTML = `
-    <div class="detail-title"><div><p class="eyebrow">SELECTED SEQUENCE</p><h3>${escapeHtml(record.name)}</h3></div><span class="hit-pill">${record.hits.length} hits</span></div>
-    <p class="sequence-preview">${escapeHtml(record.sequence)}</p>
+    <div class="detail-title"><div><h3>${escapeHtml(record.name)}</h3></div><span class="hit-pill">${record.hits.length} hits</span></div>
     ${bestHits.length ? `<div class="track" role="img" aria-label="Locations of the top motif hits along the sequence">${bars}</div>
     <div class="top-hit-table"><div class="list-heading"><h4>Top motif hits</h4><span>By p-value</span></div>
-    <div class="table-wrap"><table><thead><tr><th>Motif ID</th><th>TF</th><th>Position</th><th>Strand</th><th>Score</th><th>p-value</th></tr></thead><tbody>${rows}</tbody></table></div></div>`
+    <div class="table-wrap"><table><thead><tr><th>Motif ID</th><th>TF</th><th>Consensus</th><th>Position</th><th>Strand</th><th>Score</th><th>p-value</th></tr></thead><tbody>${rows}</tbody></table></div></div>`
       : '<div class="no-hits">No sites passed this p-value threshold.</div>'}`;
+    const track = sequenceDetail.querySelector(".track");
+  if (track) {
+    const tableRows = sequenceDetail.querySelectorAll("tr.hit-row");
+    const trackRows = track.querySelectorAll(".track-row");
+    tableRows.forEach((tableRow) => {
+      tableRow.addEventListener("click", () => {
+        const wasActive = tableRow.classList.contains("active");
+        tableRows.forEach((row) => row.classList.remove("active"));
+        trackRows.forEach((row) => row.classList.remove("active"));
+        track.classList.toggle("has-focus", !wasActive);
+        if (!wasActive) {
+          tableRow.classList.add("active");
+          trackRows[Number(tableRow.dataset.hitIndex)].classList.add("active");
+        }
+      });
+    });
+  }
 }
+
+
+
 
 function renderResults(result) {
   latestResults = result;
@@ -103,7 +130,7 @@ function renderResults(result) {
   allHitsCount.textContent = `${allHits.length.toLocaleString()} sites`;
   const visibleHits = allHits.slice(0, 1000);
   allHitsTable.innerHTML = visibleHits.map((hit) => `
-    <tr><td>${escapeHtml(hit.sequenceName)}</td><td>${escapeHtml(hit.motifId)}</td><td>${escapeHtml(hit.motifName)}</td><td>${hit.start}</td><td>${hit.end}</td><td>${hit.strand}</td><td>${formatScore(hit.score)}</td><td>${formatPValue(hit.pValue)}</td></tr>`).join("");
+    <tr><td>${escapeHtml(hit.sequenceName)}</td><td>${escapeHtml(hit.motifId)}</td><td>${escapeHtml(hit.motifName)}</td><td class="consensus">${escapeHtml(hit.consensus)}</td><td>${hit.start}</td><td>${hit.end}</td><td>${hit.strand}</td><td>${formatScore(hit.score)}</td><td>${formatPValue(hit.pValue)}</td></tr>`).join("");
   tableNote.textContent = allHits.length > visibleHits.length
     ? `Showing the first ${visibleHits.length.toLocaleString()} sites here. Download the CSV for all ${allHits.length.toLocaleString()} sites.`
     : allHits.length ? "All matching sites are shown above." : "No sites passed this p-value threshold.";
@@ -111,10 +138,10 @@ function renderResults(result) {
 
 function makeCsv() {
   if (!latestResults) return;
-  const fields = ["sequence", "motif_id", "transcription_factor", "start", "end", "strand", "score", "p_value"];
-  const rows = latestResults.ranked.flatMap((record) => record.hits.map((hit) => [
-    record.name, hit.motifId, hit.motifName, hit.start, hit.end, hit.strand, formatScore(hit.score), hit.pValue.toPrecision(3),
-  ]));
+  const fields = ["sequence", "motif_id", "transcription_factor", "consensus", "start", "end", "strand", "score", "p_value"];
+const rows = latestResults.ranked.flatMap((record) => record.hits.map((hit) => [
+  record.name, hit.motifId, hit.motifName, hit.consensus, hit.start, hit.end, hit.strand, formatScore(hit.score), hit.pValue.toPrecision(3),
+]));
   const csvEscape = (value) => `"${String(value).replaceAll('"', '""')}"`;
   const csv = [fields, ...rows].map((row) => row.map(csvEscape).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -222,7 +249,7 @@ fetch(motifUrl).then((response) => {
   return response.text();
 }).then((text) => {
   const count = (text.match(/^MOTIF /gm) ?? []).length;
-  document.querySelector("#motif-status").textContent = `${count.toLocaleString()} JASPAR motifs`;
+  document.querySelector("#motif-status").textContent = `Loaded JASPAR (${count.toLocaleString()} motifs)`;
   scanButton.disabled = false;
 }).catch((error) => {
   document.querySelector("#motif-status").textContent = "Motif collection unavailable";
