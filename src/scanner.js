@@ -156,15 +156,11 @@ export function scanSequences(records, collection, pThreshold = DEFAULT_P_VALUE_
     const scoring = buildScoring(motif, FIMO_DEFAULT_BACKGROUND);
     const minScore = minimumSignificantScore(scoring, pThreshold);
     if (minScore === null) continue;
-    for (let index = 0; index < sequences.length; index += 1) {
-      const { sequence } = sequences[index];
-          if (minScore === null) continue;
     const consensus = consensusFromMatrix(motif.matrix);
     for (let index = 0; index < sequences.length; index += 1) {
       const { sequence } = sequences[index];
       scanStrand(encoded[index], sequence, scoring.forward, "+", minScore, motif, scoring, index, consensus, emit);
       scanStrand(encoded[index], sequence, scoring.reverse, "-", minScore, motif, scoring, index, consensus, emit);
-    }
     }
   }
 
