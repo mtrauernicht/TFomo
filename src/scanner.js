@@ -4,6 +4,9 @@ const BASES = "ACGT";
 const BASE_INDEX = new Map([...BASES].map((base, index) => [base, index]));
 const COMPLEMENT = new Map([["A", "T"], ["C", "G"], ["G", "C"], ["T", "A"]]);
 
+export const MAX_SEQUENCES = 10_000;
+export const MAX_BASES = 1_000_000;
+
 export function parseMeme(text) {
   const lines = text.split(/\r?\n/);
   const motifs = [];
@@ -88,8 +91,8 @@ export function parseSequences(input) {
     const invalid = [...sequence].find((base) => !BASE_INDEX.has(base));
     if (invalid) throw new Error(`Sequence "${name}" contains "${invalid}". Only A, C, G, and T are supported.`);
   }
-  if (records.length > 100 || records.reduce((total, record) => total + record.sequence.length, 0) > 20_000) {
-    throw new Error("For this preview, scan at most 100 sequences and 20,000 bases at a time.");
+  if (records.length > MAX_SEQUENCES || records.reduce((total, record) => total + record.sequence.length, 0) > MAX_BASES) {
+    throw new Error("For this preview, scan at most 10,000 sequences and 1,000,000 bases at a time.");
   }
   return records;
 }

@@ -1,4 +1,4 @@
-import { rankSequences } from "./scanner.js";
+import { MAX_BASES, MAX_SEQUENCES, rankSequences } from "./scanner.js";
 
 const motifUrl = new URL("../motifDB/JASPAR2026_CORE_vertebrates_non-redundant_pfms_meme.txt", import.meta.url).href;
 const input = document.querySelector("#sequence-input");
@@ -179,10 +179,10 @@ document.querySelector("#generate-sequences").addEventListener("click", () => {
   const count = Number(document.querySelector("#random-count").value);
   const length = Number(document.querySelector("#random-length").value);
   const gc = Number(document.querySelector("#random-gc").value);
-  if (!Number.isInteger(count) || count < 1 || count > 100 ||
+  if (!Number.isInteger(count) || count < 1 || count > MAX_SEQUENCES ||
       !Number.isInteger(length) || length < 1 || length > 10_000 ||
-      !Number.isFinite(gc) || gc < 0 || gc > 100 ||       count * length > 20_000) {
-    setError("Choose 1–100 sequences, a length of 1–10,000, and keep the total at or below 20,000 bases.");
+      !Number.isFinite(gc) || gc < 0 || gc > 100 ||       count * length > MAX_BASES) {
+    setError("Choose 1–10,000 sequences, a length of 1–10,000, and keep the total at or below 1,000,000 bases.");
     return;
   }
   const gcCount = Math.round(length * gc / 100);

@@ -54,6 +54,15 @@ test("rejects unsupported and empty sequences", () => {
   assert.throws(() => parseSequences("ACGN"), /Only A, C, G, and T are supported/);
 });
 
+test("accepts up to 10,000 sequences and 1,000,000 bases per scan", () => {
+  const record = ">sequence\nA\n";
+  assert.equal(parseSequences(record.repeat(10_000)).length, 10_000);
+  assert.throws(() => parseSequences(record.repeat(10_001)), /at most 10,000 sequences and 1,000,000 bases/);
+  assert.equal(parseSequences(`>sequence\n${"A".repeat(100)}\n`.repeat(10_000)).length, 10_000);
+  assert.equal(parseSequences("A".repeat(1_000_000))[0].sequence.length, 1_000_000);
+  assert.throws(() => parseSequences("A".repeat(1_000_001)), /at most 10,000 sequences and 1,000,000 bases/);
+});
+
 test("guards against scans that would generate too many hits", () => {
   const collection = parseMeme(meme);
   assert.throws(

@@ -22,7 +22,7 @@ Open <http://localhost:8000>. Opening `index.html` directly as a `file://` URL i
 ## Current prototype
 
 - Reads the supplied MEME-format JASPAR motif collection.
-- Accepts pasted or uploaded FASTA and raw DNA sequences (up to 100 records and 20,000 total bases per scan).
+- Accepts pasted or uploaded FASTA and raw DNA sequences (up to 10,000 records and 1,000,000 total bases per scan).
 - Scans both strands with FIMO 5.1 scoring: NRDB background (complement-averaged), motif pseudocount 0.1, integer-scaled log-odds and an exact dynamic-programming p-value table per motif ([src/fimo-scoring.js](src/fimo-scoring.js)).
 - Filters sites by p-value (1e-3 to 1e-6, default 1e-4); ranks sequences by hit count, summed −log10 p, or strongest single hit.
 - Generates random sequences at a requested length and GC percentage.
